@@ -4,7 +4,6 @@ from dataclasses import dataclass
 import random
 from typing import Any
 
-from psychopy import logging
 
 
 @dataclass(frozen=True)
@@ -27,6 +26,8 @@ class Controller:
         self.seed = int(seed)
         self.enable_logging = bool(enable_logging)
         self._rng = random.Random(self.seed)
+        if set(offer_profiles) != set(OFFERS):
+            raise ValueError("Incomplete or unknown baseline offer profiles")
         self._profiles = self._build_profiles(offer_profiles)
         self._history: list[dict[str, Any]] = []
         self._total_earned = 0
@@ -45,10 +46,9 @@ class Controller:
     def _build_profiles(self, raw: dict[str, dict[str, Any]]) -> dict[str, OfferProfile]:
         profiles: dict[str, OfferProfile] = {}
         for key, spec in raw.items():
-            proposer_share = int(spec.get("proposer_share", 5))
-            responder_share = int(spec.get("responder_share", 5))
-            if proposer_share < 0 or responder_share < 0:
-                raise ValueError(f"offer shares must be >=0 for condition {key!r}")
+            proposer_share = spec.get("proposer_share")
+            responder_share = spec.get("responder_share")
+            validate_offer(key, proposer_share, responder_share)
             profiles[str(key)] = OfferProfile(
                 label=str(spec.get("label", key)),
                 proposer_share=proposer_share,
@@ -74,11 +74,9 @@ class Controller:
         return self._profiles[condition]
 
     def prepare_block(self, *, block_idx: int, n_trials: int, conditions: list[str]) -> list[tuple[Any, ...]]:
-        if n_trials <= 0:
-            return []
-        valid_conditions = [str(c) for c in conditions if str(c) in self._profiles]
-        if not valid_conditions:
-            raise ValueError("No valid ultimatum conditions available")
+        if n_trials <= 0 or n_trials % 3 or len(conditions) != 3 or set(conditions) != set(OFFERS):
+            raise ValueError("A block requires balanced fair, unfair and very_unfair offers")
+        valid_conditions = list(conditions)
 
         scheduled = [valid_conditions[i % len(valid_conditions)] for i in range(n_trials)]
         self._rng.shuffle(scheduled)
@@ -99,6 +97,7 @@ class Controller:
             )
 
         if self.enable_logging:
+            from psychopy import logging
             logging.data(
                 "[UltimatumController] "
                 f"block={block_idx} n_trials={n_trials} seed={self.seed} "
@@ -132,6 +131,7 @@ class Controller:
         }
         self._history.append(item)
         if self.enable_logging:
+            from psychopy import logging
             logging.data(
                 "[UltimatumController] "
                 f"trial={trial_index} block={block_idx} condition={condition} "
@@ -140,32 +140,30 @@ class Controller:
         return int(self._total_earned)
 
 
+OFFERS = {"fair": (5, 5), "unfair": (7, 3), "very_unfair": (9, 1)}
+
+
+def validate_offer(name, proposer, responder):
+    if type(proposer) is not int or type(responder) is not int or OFFERS.get(name) != (proposer, responder):
+        raise ValueError(f"Unexpected split for baseline condition {name!r}")
+
+
 def parse_ultimatum_condition(condition: Any) -> dict[str, Any]:
-    """Decode a scheduled Ultimatum Game condition."""
-    if isinstance(condition, tuple) and len(condition) >= 6:
-        name, label, proposer_share, responder_share, condition_id, trial_index, *_ = condition
-        return {
-            "condition": str(name),
-            "condition_label": str(label),
-            "proposer_share": int(proposer_share),
-            "responder_share": int(responder_share),
-            "condition_id": str(condition_id),
-            "trial_index": int(trial_index),
-        }
-    if isinstance(condition, dict):
-        return {
-            "condition": str(condition.get("condition", "fair")),
-            "condition_label": str(condition.get("condition_label", "fair")),
-            "proposer_share": int(condition.get("proposer_share", 5)),
-            "responder_share": int(condition.get("responder_share", 5)),
-            "condition_id": str(condition.get("condition_id", "unknown")),
-            "trial_index": int(condition.get("trial_index", 0)),
-        }
-    return {
-        "condition": str(condition),
-        "condition_label": str(condition),
-        "proposer_share": 5,
-        "responder_share": 5,
-        "condition_id": str(condition),
-        "trial_index": 0,
-    }
+    """Accept only a complete scheduled offer, never an imputed equal split."""
+    if not isinstance(condition, tuple) or len(condition) != 6:
+        raise ValueError("Expected a six-field scheduled offer")
+    name, label, proposer, responder, condition_id, index = condition
+    validate_offer(name, proposer, responder)
+    if type(index) is not int or index < 1 or not isinstance(label, str) or not label.strip():
+        raise ValueError("Invalid offer index or label")
+    if condition_id != f"{name}_P{proposer}_R{responder}_t{index:03d}":
+        raise ValueError("Inconsistent offer ID")
+    return dict(condition=name, condition_label=label, proposer_share=proposer,
+                responder_share=responder, condition_id=condition_id, trial_index=index)
+
+
+def summarize_decisions(rows):
+    decisions = [row for row in rows if not row["timed_out"]]
+    accepted = sum(row["accepted"] for row in decisions)
+    rate = accepted / len(decisions) if decisions else None
+    return rate, len(rows) - len(decisions)

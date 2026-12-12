@@ -3,7 +3,7 @@
 ## 1. Paradigm Intent
 
 - Task: `ultimatum_game`
-- Primary construct: fairness-sensitive social decision making in the responder role.
+- Primary construct: fairness-sensitive social decision making in the responder role with explicitly preset offers. There is no live proposer or real money transfer.
 - Manipulated factors: proposer-responder split fairness (`fair`, `unfair`, `very_unfair`).
 - Dependent measures: acceptance rate, response time, condition-wise acceptance profile, trial earnings, cumulative earnings.
 - Key citations: `W2105347098`, `W2166757776`, `W2115247350`, `W2147965914`, `W2128769827`.
@@ -21,7 +21,7 @@
   - Generated condition data shape: `(condition, condition_label, proposer_share, responder_share, condition_id, trial_index)`.
 - Runtime-generated trial values (if any):
   - Generated in `run_trial.py`: `accepted`, `rejected`, `timed_out`, `earned`, `total_earned`, and formatted outcome-dependent stimulus selection.
-  - Determinism: block scheduling is seeded (`controller.seed`) and sim responders are seed-driven.
+  - Determinism: block scheduling is seeded (`task.overall_seed`, default 23023) and sim responders are seed-driven.
 
 ### Trial State Machine
 
@@ -41,7 +41,7 @@
    - Onset trigger: `{condition}_offer_decision_onset`
    - Stimuli shown: `offer_panel`
    - Valid keys: accept/reject keys from `task.key_list`
-   - Timeout behavior: no response emits `decision_timeout`, handled as reject
+   - Timeout behavior: no response emits `decision_timeout`, zero payoff for both, excluded from acceptance rate
    - Next state: `decision_confirmation`
 4. `decision_confirmation`
    - Onset trigger: `decision_confirmation_onset`
@@ -90,7 +90,7 @@ Also document where participant-facing condition text/stimuli are defined:
 - Response mapping: first key in `task.key_list` = accept, second key = reject.
 - Response key source (config field vs code constant): config field `task.key_list`.
 - If code-defined, why config-driven mapping is not sufficient: not applicable.
-- Missing-response policy: timeout in `offer_decision` is treated as reject.
+- Missing-response policy: timeout in `offer_decision` pays zero and is recorded separately from rejection. A block without responses displays an em dash.
 - Correctness logic: no objective correctness; decision preference under fairness manipulation is measured.
 - Reward/penalty updates: accept yields `responder_share`; reject/timeout yields `0`.
 - Running metrics: controller tracks block-level and cumulative earnings plus condition-level decision history.
@@ -129,7 +129,7 @@ For every screen with multiple simultaneous options/stimuli:
 - `utils.py` used? (yes/no): yes.
 - If yes, exact purpose (adaptive controller / sequence generation / asset pool / other): sequence generation and payoff/history bookkeeping for UG condition scheduling.
 - Custom controller used? (yes/no): yes.
-- If yes, why PsyFlow-native path is insufficient: condition tuples need deterministic embedded share values and stable condition IDs for traceable trial logs.
+- If yes, why PsyFlow-native path is insufficient: retaining the audited schedule requires shuffling an interleaved offer list with one task-seeded stream across all three blocks. BlockUnit handles trial execution after scheduling. Changing to independently seeded blocks would change the assignment sequence.
 - Legacy/backward-compatibility fallback logic required? (yes/no): no.
 - If yes, scope and removal plan: not applicable.
 
@@ -139,7 +139,7 @@ For every screen with multiple simultaneous options/stimuli:
 - Why inference was required: references vary in exact offer sets and not all include identical three-bin gradients.
 - Citation-supported rationale: unfairness-gradient manipulations are central to UG acceptance/rejection effects (`W2166757776`, `W2147965914`).
 
-- Decision: use deterministic timeout-as-reject scoring.
+- Decision: score omissions as zero for both parties and record them separately from rejections.
 - Why inference was required: timeout behavior is not consistently specified across cited implementations.
 - Citation-supported rationale: reject-equivalent non-accept outcomes preserve UG payoff semantics (`W2128769827`).
 

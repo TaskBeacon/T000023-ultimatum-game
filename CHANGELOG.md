@@ -1,5 +1,9 @@
 ﻿# CHANGELOG
 
+## 2026-12-12 · Local audit
+
+- Clarify preset offers. Separate omissions from rejections in summaries and exports, validate all three share pairs, keep schedule seed 23023 under task.overall_seed, and record session identifiers and both payoffs.
+
 ## [0.3.1-dev] - 2026-02-19
 
 ### Changed

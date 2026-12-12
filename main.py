@@ -19,9 +19,11 @@ from psyflow import (
     load_config,
     parse_task_run_options,
     runtime_context,
+    reset_trial_counter,
 )
 
 from src import Controller, run_trial
+from src.utils import summarize_decisions
 
 MODES = ("human", "qa", "sim")
 DEFAULT_CONFIG_BY_MODE = {
@@ -60,6 +62,14 @@ def run(options: TaskRunOptions):
         if options.mode in ("qa", "sim") and output_dir is not None:
             settings.save_path = str(output_dir)
         settings.add_subinfo(subject_data)
+        settings.run_mode = options.mode
+        reset_trial_counter()
+        if list(settings.key_list) != ["f", "j"]:
+            raise ValueError("Baseline instructions require F to accept and J to reject")
+        if settings.total_trials != settings.total_blocks * settings.trial_per_block:
+            raise ValueError("Inconsistent trial counts")
+        settings.controller = dict(cfg["controller_config"], seed=settings.overall_seed)
+        controller = Controller.from_dict(settings.controller)
 
         if options.mode == "qa" and output_dir is not None:
             output_dir.mkdir(parents=True, exist_ok=True)
@@ -67,33 +77,35 @@ def run(options: TaskRunOptions):
             settings.log_file = str(output_dir / "qa_psychopy.log")
             settings.json_file = str(output_dir / "qa_settings.json")
 
+        if options.mode == "sim" and output_dir is not None:
+            settings.res_file = str(output_dir / "sim_trace.csv")
+
         settings.triggers = cfg["trigger_config"]
         trigger_runtime = initialize_triggers(mock=True) if options.mode in ("qa", "sim") else initialize_triggers(cfg)
 
         win, kb = initialize_exp(settings)
 
         stim_bank = StimBank(win, cfg["stim_config"])
-        if options.mode not in ("qa", "sim"):
-            stim_bank = stim_bank.convert_to_voice("instruction_text")
+        voice_enabled = options.mode == "human" and settings.voice_enabled
+        if voice_enabled:
+            stim_bank = stim_bank.convert_to_voice("instruction_text", voice=settings.voice_name)
         stim_bank = stim_bank.preload_all()
 
-        settings.controller = cfg["controller_config"]
         settings.save_to_json()
-        controller = Controller.from_dict(settings.controller)
 
         trigger_runtime.send(settings.triggers.get("exp_onset"))
 
         instruction = StimUnit("instruction_text", win, kb, runtime=trigger_runtime).add_stim(
             stim_bank.get("instruction_text")
         )
-        if options.mode not in ("qa", "sim"):
+        if voice_enabled:
             instruction.add_stim(stim_bank.get("instruction_text_voice"))
         instruction.wait_and_continue()
 
         all_data = []
         for block_i in range(settings.total_blocks):
             if options.mode not in ("qa", "sim"):
-                count_down(win, 3, color="black")
+                count_down(win, 3, color="black", height=48)
 
             planned_conditions = controller.prepare_block(
                 block_idx=block_i,
@@ -126,11 +138,11 @@ def run(options: TaskRunOptions):
             )
 
             block_trials = block.get_all_data()
-            accept_rate = (
-                sum(1 for trial in block_trials if bool(trial.get("accepted", False))) / len(block_trials)
-                if block_trials
-                else 0.0
-            )
+            # BlockUnit stores the entire schedule tuple in condition.
+            for row in block_trials:
+                row["condition"] = row.pop("condition_name")
+            rate, timeouts = summarize_decisions(block_trials)
+            accept_rate = f"{rate:.1%}" if rate is not None else "—"
             block_earned = sum(int(trial.get("earned", 0)) for trial in block_trials)
 
             StimUnit("block", win, kb, runtime=trigger_runtime).add_stim(
@@ -139,19 +151,19 @@ def run(options: TaskRunOptions):
                     block_num=block_i + 1,
                     total_blocks=settings.total_blocks,
                     accept_rate=accept_rate,
+                    timeouts=timeouts,
                     block_earned=block_earned,
                     total_earned=controller.total_earned,
                 )
             ).wait_and_continue()
 
+        pd.DataFrame(all_data).to_csv(settings.res_file, index=False)
         final_score = int(controller.total_earned)
         StimUnit("goodbye", win, kb, runtime=trigger_runtime).add_stim(
             stim_bank.get_and_format("good_bye", total_earned=final_score)
         ).wait_and_continue(terminate=True)
 
         trigger_runtime.send(settings.triggers.get("exp_end"))
-
-        pd.DataFrame(all_data).to_csv(settings.res_file, index=False)
 
         trigger_runtime.close()
         core.quit()

@@ -19,7 +19,7 @@
 | `decision_confirmation_duration` | `timing.decision_confirmation_duration` | `0.6` | `W2115247350` | Brief post-choice confirmation phase. | `adapted` | Separate phase for choice acknowledgement. |
 | `payoff_feedback_duration` | `timing.payoff_feedback_duration` | `1.0` | `W2115247350`, `W2147965914` | Outcome display stage after responder decision. | `adapted` | Shows trial earning and cumulative earning. |
 | `iti_duration` | `timing.iti_duration` | `0.8` | `W2115247350` | Inter-trial interval for temporal separation. | `adapted` | Fixed ITI for reproducibility. |
-| `timeout_policy` | `src/run_trial.py` | `timeout -> reject -> earned=0` | `W2128769827` | UG reject outcome implies no payout for responder. | `inferred` | Deterministic non-response handling for simulation and audit. |
+| `timeout_policy` | `src/run_trial.py` | `timeout -> earned=0, rejected=false` | `W2128769827` | UG reject outcome implies no payout for responder. | `inferred` | Omit timeouts from the denominator and count omissions separately. |
 | `exp_onset` | `triggers.map.exp_onset` | `1` | `inferred` | Standard experiment-boundary event coding. | `inferred` | Framework event marker. |
 | `exp_end` | `triggers.map.exp_end` | `2` | `inferred` | Standard experiment-boundary event coding. | `inferred` | Framework event marker. |
 | `block_onset` | `triggers.map.block_onset` | `10` | `inferred` | Block-level boundary marker. | `inferred` | Framework event marker. |

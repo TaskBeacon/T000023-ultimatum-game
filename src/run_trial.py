@@ -20,16 +20,19 @@ def run_trial(
     """Run one Ultimatum Game trial."""
     parsed = parse_ultimatum_condition(condition)
     block_idx_val = int(block_idx) if block_idx is not None else 0
-    trial_index = int(parsed["trial_index"]) if parsed["trial_index"] > 0 else 1
+    trial_index = parsed["trial_index"]
     trial_id = next_trial_id()
     accept_key, reject_key = list(settings.key_list)
 
     trial_data = {
         "trial_id": trial_id,
-        "trial_index": trial_index,
+        "subject_id": settings.subject_id,
+        "run_mode": settings.run_mode,
+        "schedule_seed": controller.seed,
+        "planned_trial_index": trial_index,
         "block_id": str(block_id) if block_id is not None else "block_0",
         "block_idx": block_idx_val,
-        "condition": parsed["condition"],
+        "condition_name": parsed["condition"],
         "condition_id": parsed["condition_id"],
         "condition_label": parsed["condition_label"],
         "proposer_share": int(parsed["proposer_share"]),
@@ -197,8 +200,10 @@ def run_trial(
     trial_data["choice_label"] = choice_label
     trial_data["accepted"] = accepted
     trial_data["rejected"] = rejected
+    trial_data["choice_rt"] = None if timed_out else decision.get_state("rt")
     trial_data["timed_out"] = timed_out
     trial_data["earned"] = earned
+    trial_data["proposer_earned"] = parsed["proposer_share"] if accepted else 0
     trial_data["total_earned"] = int(total_earned)
     trial_data["feedback_delta"] = earned
 

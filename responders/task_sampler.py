@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from math import exp
-import random as _py_random
 from typing import Any
 
 from psyflow.sim.contracts import Action, Feedback, Observation, SessionInfo
@@ -21,6 +20,7 @@ class TaskSamplerResponder:
     rt_mean_s: float = 0.33
     rt_sd_s: float = 0.07
     rt_min_s: float = 0.15
+    timeout_trials: tuple[int, ...] = ()
 
     def __post_init__(self) -> None:
         self.fairness_threshold = float(self.fairness_threshold)
@@ -44,7 +44,7 @@ class TaskSamplerResponder:
         rng = self._rng
         if hasattr(rng, "random"):
             return float(rng.random())
-        return float(_py_random.random())
+        raise RuntimeError("Sampler needs a seeded session RNG")
 
     def _normal(self, mean: float, sd: float) -> float:
         rng = self._rng
@@ -78,6 +78,8 @@ class TaskSamplerResponder:
         if phase not in {"offer_decision", "ultimatum_decision"}:
             return Action(key=None, rt_s=None, meta={"source": "task_sampler", "phase": phase})
 
+        if int(obs.trial_id) in self.timeout_trials:
+            return Action(key=None, rt_s=None, meta={"source": "task_sampler", "reason": "planned_timeout"})
         factors = dict(obs.task_factors or {})
         responder_share = float(factors.get("responder_share", 0.0))
         proposer_share = float(factors.get("proposer_share", 0.0))

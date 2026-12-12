@@ -35,6 +35,7 @@ task:
   - f
   - j
   seed_mode: same_across_sub
+  overall_seed: 23023
   delta: 1
   language: Chinese
   voice_name: zh-CN-YunyangNeural
@@ -55,12 +56,14 @@ stimuli:
     font: SimHei
   instruction_text:
     type: text
-    text: '最后通牒博弈任务（QA）
+    text: '最后通牒博弈任务
 
 
-      按 F 接受，按 J 拒绝。
+      你是回应者，每轮将看到预设的 10 分分配方案。
 
-      试次数已缩短。
+      按 F 接受，双方按方案得分。按 J 拒绝，双方均得 0 分。
+
+      请在方案显示期间作答。超时双方均得 0 分，记为未作答。
 
 
       按空格键开始。
@@ -72,7 +75,7 @@ stimuli:
     font: SimHei
   offer_cue:
     type: text
-    text: '对方正在提出分配方案
+    text: '即将显示分配方案
 
       请准备做出决定
 
@@ -85,9 +88,9 @@ stimuli:
     type: text
     text: '分配方案
 
-      对方获得：{proposer_share} 分
+      提议者可得：{proposer_share} 分
 
-      你获得：{responder_share} 分
+      你可得：{responder_share} 分
 
       '
     color: white
@@ -108,7 +111,7 @@ stimuli:
     font: SimHei
   decision_timeout:
     type: text
-    text: 未作答，按拒绝处理
+    text: 超时未作答，双方均得 0 分
     color: yellow
     height: 40
     font: SimHei
@@ -125,9 +128,11 @@ stimuli:
     font: SimHei
   block_break:
     type: text
-    text: 'QA 区块结束
+    text: '第 {block_num}/{total_blocks} 区块结束
 
-      接受率：{accept_rate:.1%}
+      已作答试次的接受率：{accept_rate}
+
+      未作答：{timeouts} 次
 
       本区块收益：{block_earned} 分
 
@@ -138,12 +143,12 @@ stimuli:
 
       '
     color: white
-    height: 26
+    height: 28
     wrapWidth: 980
     font: SimHei
   good_bye:
     type: text
-    text: 'QA 完成
+    text: '任务结束
 
       最终收益：{total_earned} 分
 
@@ -183,7 +188,6 @@ triggers:
   policy:
     strict: false
 controller:
-  seed: 23023
   enable_logging: true
   offer_profiles:
     fair:
@@ -214,6 +218,11 @@ qa:
     - offer_decision_response
     - choice_label
     - accepted
+    - rejected
+    - timed_out
+    - choice_rt
+    - subject_id
+    - run_mode
     - earned
     - total_earned
     expected_trial_count: 9

@@ -7,9 +7,9 @@
 | Name | Ultimatum Game |
 | Version | v0.3.1-dev |
 | URL / Repository | https://github.com/TaskBeacon/T000023-ultimatum-game |
-| Short Description | Responder-side accept/reject decisions for fairness-manipulated monetary allocation offers. |
+| Short Description | Responder-side accept/reject decisions for fairness-manipulated preset point allocations. |
 | Created By | TaskBeacon |
-| Date Updated | 2026-02-19 |
+| Date Updated | 2026-12-12 |
 | PsyFlow Version | 0.1.9 |
 | PsychoPy Version | 2025.1.1 |
 | Modality | Behavior |
@@ -21,6 +21,8 @@
 This task implements a responder-side Ultimatum Game with three fairness levels (`fair`, `unfair`, `very_unfair`). On each trial, participants observe a proposer/responder split and choose whether to accept or reject the offer.
 
 Accepting yields the displayed responder share. Rejecting or timing out yields zero earnings for that trial. The task records condition, response key, response time, accepted/rejected status, per-trial earnings, and cumulative earnings.
+
+No partner is connected. Participants are told that offers are preset. For each block, acceptance is the number of accepted offers divided by accepted plus rejected offers. An em dash indicates zero valid decisions. Both parties earn zero after rejection or omission. The responder and proposer point totals for a given trial are earned and proposer_earned. The responder running sum is total_earned. Use run_mode and subject_id to identify the session type and participant. Schedule IDs are local to a block, so join by trial_id within a session.
 
 ## 2. Task Flow
 
@@ -58,9 +60,9 @@ Accepting yields the displayed responder share. Rejecting or timing out yields z
 
 | Logic | Description |
 |---|---|
-| Timeout policy | Missing responses are treated as rejection with zero earnings. |
+| Timeout policy | Timeouts earn zero. Both accepted and rejected are false. Exclude timeouts from the acceptance denominator and from RT analyses. |
 | Trigger policy | Condition-specific onset triggers for offer-cue/pre-decision-fixation/offer-decision plus global block/experiment markers. |
-| Runtime context phases | `offer_cue`, `pre_decision_fixation`, `offer_decision`, `decision_confirmation`, `payoff_feedback`, `iti`. |
+| Runtime context phases | `offer_cue`, `pre_decision_fixation`, `offer_decision`, `decision_confirmation`, `payoff_feedback`, `inter_trial_interval`. |
 
 ## 3. Configuration Summary
 
@@ -124,15 +126,15 @@ Accepting yields the displayed responder share. Rejecting or timing out yields z
 
 | Item | Value |
 |---|---|
-| Controller seed | `23023` |
+| Task seed (task.overall_seed) | `23023` |
 | Offer profiles | `fair: 5/5`, `unfair: 7/3`, `very_unfair: 9/1` |
 | Block scheduler | Balanced condition counts, randomized trial order |
 | Running state | Cumulative earnings and per-condition trial history |
 
 ## 4. Methods (for academic publication)
 
-Participants completed a responder-side Ultimatum Game in which each trial presented a monetary split between proposer and responder. Fairness was manipulated across three offer classes, and participants made binary accept/reject decisions under fixed deadlines.
+Participants completed a responder-side Ultimatum Game in which each trial presented a preset ten-point split between proposer and responder. Fairness was manipulated across three offer classes, and participants made binary accept/reject decisions under fixed deadlines.
 
 Behavioral outcomes were quantified using acceptance rate, response latency, and earnings trajectories across fairness conditions. Accept decisions yielded the offered responder share, while reject or timeout decisions yielded zero payoff.
 
-The implementation is trigger-annotated and phase-structured to support both standalone behavioral use and synchronized acquisition pipelines (for example EEG/fMRI event locking) without changing core task logic.
+The supplied configuration uses mock triggers. Hardware synchronization and real incentives are outside this behavioral setup.
